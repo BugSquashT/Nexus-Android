@@ -1,27 +1,17 @@
-# Build the Nexus Android APK
+# Build and download the Nexus APK
 
-This private repository builds a debug APK automatically on GitHub's hosted Android runner.
-
-## Start a build
-
-1. Open the **Actions** tab.
+1. Open the repository's **Actions** tab.
 2. Select **Build Nexus Android APK**.
-3. Select **Run workflow** and confirm the `main` branch.
-4. Open the new run and wait for the **Build debug APK** job to finish.
+3. Press **Run workflow** and confirm branch `main`.
+4. Open the new run. Wait for the job to finish with a green check.
 5. Under **Artifacts**, download `Nexus-Android-debug-APK`.
-6. Extract the downloaded ZIP and install `app-debug.apk` on your Android phone. Android may ask you to allow installs from the browser or file manager you used.
+6. Open the ZIP in Android Files, extract `app-debug.apk`, and tap it to install. Android may ask you to allow installs from the browser or file manager.
 
-A push to `main` also starts a new build automatically.
+The workflow downloads your currently deployed Nexus website from Netlify, wraps it with Capacitor, and compiles a debug APK using GitHub's hosted Android runner. A push to `main` also starts a new build.
 
-## What this APK contains
+## Notes
 
-The APK packages the supplied Nexus production web build inside Capacitor. It preserves the existing bundled interface and its Supabase-backed web behavior. It is a debug/testing APK, not a signed Play Store release.
-
-## Current limitations
-
-- Background Android push notifications are not configured. They require Firebase Cloud Messaging, native registration code, and a trusted server/Edge Function to send messages.
-- Voice and video calling were not present in the supplied website bundle and are not added here.
-- Email confirmation/deep links and native camera/file integrations need device testing and additional configuration.
-- No Supabase service-role key should ever be added to this repository or app. Keep database access protected by Row Level Security.
-
-The app id is `com.nexus.talk`. Keep it stable for future updates to this same Android app.
+- This is a debug/testing APK, not a signed Play Store release.
+- Your website must remain publicly accessible at `https://nexus-talk.netlify.app/` while the workflow runs.
+- Existing website functionality is packaged as-is. Background push notifications, voice/video calling, and proper Android email deep links are not added by this wrapper.
+- Do not add Supabase service-role keys or server secrets to the repository.
