@@ -51,11 +51,14 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
-      - name: Apply Nexus icon and custom sound resources
-        run: npm run prepare:android
-
       - name: Sync native plugins and web assets
         run: npx cap sync android
+
+      - name: Prepare exact Nexus icon and notification sound
+        run: |
+          python3 -m venv /tmp/nexus-icon-venv
+          /tmp/nexus-icon-venv/bin/pip install --disable-pip-version-check CairoSVG
+          /tmp/nexus-icon-venv/bin/python scripts/prepare-android-assets.py
 
       - name: Build debug APK
         run: |
@@ -71,12 +74,18 @@ jobs:
           grep -q "name='com.nexus.talk'" /tmp/nexus-badging.txt
           grep -q "application-label:'Nexus'" /tmp/nexus-badging.txt
           unzip -l "$APK" | grep -q 'res/raw/anime_message.mp3'
+          unzip -l "$APK" | grep -q 'mipmap-mdpi/ic_launcher.png'
+          unzip -l "$APK" | grep -q 'mipmap-xxxhdpi/ic_launcher.png'
+          unzip -l "$APK" | grep -q 'drawable-v24/ic_launcher_foreground.png'
+          ACTUAL_SOUND_SHA="$(unzip -p "$APK" res/raw/anime_message.mp3 | sha256sum | cut -d' ' -f1)"
+          EXPECTED_SOUND_SHA="060318e99836f048bb4d2a48d3576a14ce06cb260256d2eb0ce2668517ef69a5"
+          test "$ACTUAL_SOUND_SHA" = "$EXPECTED_SOUND_SHA"
           unzip -p "$APK" assets/public/index.html | grep -q 'index-ctmwdhan.js'
           if unzip -p "$APK" assets/public/index.html | grep -Eq 'index-CTmwDHan.js|index-CexiJKkq.css'; then
             echo "Found old mixed-case entrypoint URLs in packaged index.html."
             exit 1
           fi
-          echo "APK package, app label, raw notification sound, and Android-safe entrypoint URLs verified."
+          echo "APK identity, exact Nexus launcher icon files, exact original custom MP3, and Android-safe entrypoint URLs verified."
 
       - name: Upload Nexus APK
         uses: actions/upload-artifact@v4
