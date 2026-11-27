@@ -115,6 +115,9 @@ assert hashlib.sha256((raw / "anime_message.mp3").read_bytes()).hexdigest() == E
 
 # Ensure Android 13+ notification permission is requested by the app at runtime.
 manifest_path = ANDROID_MAIN / "AndroidManifest.xml"
+# Android's manifest merger expects the standard android: prefix to stay
+# bound to the Android XML namespace when ElementTree rewrites the file.
+ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
 tree = ET.parse(manifest_path)
 manifest = tree.getroot()
 android_ns = "{http://schemas.android.com/apk/res/android}"
