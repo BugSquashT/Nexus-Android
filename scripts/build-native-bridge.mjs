@@ -4,8 +4,7 @@ import { execFileSync } from 'node:child_process';
 const source = 'scripts/native-notifications.ts';
 const output = 'www/nexus-native-notifications.js';
 await fs.access('www/index.html');
-execFileSync(process.execPath, [
-  'node_modules/esbuild/bin/esbuild',
+execFileSync('./node_modules/.bin/esbuild', [
   source,
   '--bundle',
   '--platform=browser',
