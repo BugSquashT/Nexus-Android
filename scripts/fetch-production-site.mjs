@@ -156,7 +156,10 @@ while (queue.length) {
     const target = path.resolve(output, rel);
     if (!target.startsWith(output + path.sep)) throw new Error('Unsafe asset path: ' + rel);
     const type = (response.headers.get('content-type') || '').split(';')[0].toLowerCase();
-    if (type.startsWith('text/') || type.includes('javascript') || type.includes('json') || EXTENSIONS.test(rel)) {
+    // Never decode/re-encode binary assets. In particular, preserve the user's MP3 byte-for-byte.
+    const isTextAsset = type.startsWith('text/') || type.includes('javascript') || type.includes('json') ||
+      /\.(?:html|js|mjs|css|json|svg)$/i.test(rel);
+    if (isTextAsset) {
       bytes = Buffer.from(normalizeReferences(bytes.toString('utf8')), 'utf8');
     }
     await fs.mkdir(path.dirname(target), { recursive: true });
@@ -190,4 +193,13 @@ for (const required of [
   if (!relFiles.has(required)) requiredFailures.push('Missing required file: ' + required);
 }
 if (requiredFailures.length) throw new Error(requiredFailures.join('\n'));
+
+// Verify this is the exact anime-message.mp3 from the original Nexus ZIP.
+const soundBytes = await fs.readFile(path.join(output, 'audio', 'anime-message.mp3'));
+const soundHash = (await import('node:crypto')).createHash('sha256').update(soundBytes).digest('hex');
+const expectedSoundHash = '060318e99836f048bb4d2a48d3576a14ce06cb260256d2eb0ce2668517ef69a5';
+if (soundHash !== expectedSoundHash) {
+  throw new Error('anime-message.mp3 does not match the original uploaded sound. Expected ' + expectedSoundHash + ', got ' + soundHash);
+}
+console.log('Verified original anime-message.mp3 byte-for-byte: ' + soundHash);
 console.log('Mirrored ' + files.length + ' Nexus website files with Android-safe lowercase asset references.');
