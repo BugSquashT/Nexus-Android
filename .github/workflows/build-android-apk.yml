@@ -74,8 +74,8 @@ jobs:
           grep -q "name='com.nexus.talk'" /tmp/nexus-badging.txt
           grep -q "application-label:'Nexus'" /tmp/nexus-badging.txt
           unzip -l "$APK" | grep -q 'res/raw/anime_message.mp3'
-          unzip -l "$APK" | grep -q 'mipmap-mdpi/ic_launcher.png'
-          unzip -l "$APK" | grep -q 'mipmap-xxxhdpi/ic_launcher.png'
+          unzip -l "$APK" | grep -q 'mipmap-mdpi-v4/ic_launcher.png'
+          unzip -l "$APK" | grep -q 'mipmap-xxxhdpi-v4/ic_launcher.png'
           unzip -l "$APK" | grep -q 'drawable-v24/ic_launcher_foreground.png'
           ACTUAL_SOUND_SHA="$(unzip -p "$APK" res/raw/anime_message.mp3 | sha256sum | cut -d' ' -f1)"
           EXPECTED_SOUND_SHA="060318e99836f048bb4d2a48d3576a14ce06cb260256d2eb0ce2668517ef69a5"
