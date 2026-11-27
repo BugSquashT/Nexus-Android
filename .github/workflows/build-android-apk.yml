@@ -88,7 +88,7 @@ jobs:
           echo "APK identity, exact Nexus launcher icon files, exact original custom MP3, and Android-safe entrypoint URLs verified."
 
       - name: Upload Nexus APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Nexus-Android-debug-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
