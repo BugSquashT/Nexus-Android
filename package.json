@@ -1,0 +1,19 @@
+{
+  "name": "nexus-android",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Capacitor Android wrapper for Nexus Talk",
+  "scripts": {
+    "android:add": "cap add android",
+    "android:sync": "cap sync android",
+    "verify:web-assets": "node scripts/verify-assets.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.5.3",
+    "@capacitor/core": "^8.5.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.5.3"
+  }
+}
