@@ -78,7 +78,16 @@ jobs:
           fi
           echo "APK package, app label, raw notification sound, and Android-safe entrypoint URLs verified."
 
+      - name: Upload Nexus APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nexus-Android-tested-debug-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Install and launch Nexus in Android emulator
+        timeout-minutes: 8
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -99,12 +108,7 @@ jobs:
               echo "Nexus emitted a WebView asset or runtime error during startup."
               exit 1
             fi
-            echo "Nexus installed, launched, and rendered its React root in the Android emulator."
-
-      - name: Upload Nexus APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Nexus-Android-tested-debug-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
+            adb shell dumpsys notification --noredact > /tmp/nexus-notification-channels.txt
+            grep -q 'nexus_chat_messages_v2' /tmp/nexus-notification-channels.txt
+            grep -q 'anime_message' /tmp/nexus-notification-channels.txt
+            echo "Nexus rendered in Android emulator and registered its custom message sound channel."
