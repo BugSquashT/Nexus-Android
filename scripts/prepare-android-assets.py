@@ -72,8 +72,7 @@ cairosvg.svg2png(bytestring=foreground_svg,
 for folder in RES.glob("mipmap-*"):
     if not folder.is_dir():
         continue
-    for name in ("ic_launcher.xml", "ic_launcher_round.xml",
-                 "ic_launcher.png", "ic_launcher_round.png"):
+    for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
         candidate = folder / name
         if candidate.exists():
             candidate.unlink()
