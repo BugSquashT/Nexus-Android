@@ -1,30 +1,30 @@
 # Nexus Android
 
-Capacitor Android wrapper for the supplied Nexus Talk production web build.
+Capacitor Android wrapper for the Nexus Talk website.
 
 - App name: Nexus
 - Android application ID: `com.nexus.talk`
-- Web assets: `www/`
-- Recovered TypeScript references: `recovered-source/`
+- The Android workflow downloads the currently deployed production website from `https://nexus-talk.netlify.app/` into `www/` before building.
 
-## Local build
+## Get the APK
 
-Requires Node.js 22+, JDK 21, Android Studio, and Android SDK 36.
+Open **Actions → Build Nexus Android APK → Run workflow**. After the run succeeds, download the `Nexus-Android-debug-APK` artifact, unzip it, and install `app-debug.apk` on your Android phone. A push to `main` also starts a build.
+
+## Build locally
+
+Requires Node.js 22+, JDK 21, and Android SDK 36.
 
 ```bash
 npm install
+node scripts/fetch-production-site.mjs
 npx cap add android
 npx cap sync android
 cd android
 ./gradlew assembleDebug
 ```
 
-The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
+## Important limitations
 
-## Build without Android Studio
+This packages the existing website; it does not add capabilities that the website does not already implement. Background Android push notifications, voice/video calling, and authentication deep links need separate native/backend work and device testing. The workflow generates a debug APK for testing, not a Play Store release.
 
-See [BUILD_APK_WITH_GITHUB.md](BUILD_APK_WITH_GITHUB.md). GitHub Actions creates an APK artifact on every push to `main` and on manual workflow dispatch.
-
-## Scope
-
-This wraps the supplied website build; it does not rewrite the app. Existing web functionality is retained as present in that build. This workflow does not add native background push notifications, voice/video calling, or email deep-link handling. Test the app on a physical device before sharing it.
+Never add Supabase service-role keys or other server secrets to this repository. Keep database access protected by Supabase Row Level Security.
