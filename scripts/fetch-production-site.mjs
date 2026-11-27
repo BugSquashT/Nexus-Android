@@ -13,17 +13,28 @@ const MAX_FILE_BYTES = 15 * 1024 * 1024;
 
 function enqueue(raw, from, required = false) {
   try {
-    const url = new URL(raw, from);
+    const url = new URL(raw.startsWith('assets/') ? '/' + raw : raw, from);
     if (url.origin !== origin || !/^https?:$/.test(url.protocol)) return;
     url.hash = '';
-    // Ignore query strings: production assets are fingerprinted by their path.
     url.search = '';
+    // The supplied production export uses lowercase filenames in /assets.
+    if (url.pathname.startsWith('/assets/')) {
+      const parts = url.pathname.split('/');
+      parts[parts.length - 1] = parts.at(-1).toLowerCase();
+      url.pathname = parts.join('/');
+    }
     if (url.pathname === '/') url.pathname = '/index.html';
     const key = url.href;
     if (queued.has(key) || downloaded.has(key)) return;
     queued.add(key);
     queue.push({ url, required });
   } catch {}
+}
+
+function normalizeAssetReferences(text) {
+  // Repair case-only chunk-name mismatches from the supplied production export.
+  return text.replace(/(["'`])((?:\.\/|\.\.\/|\/assets\/|assets\/)[^"'`?#]*?\.(?:m?js|css))(["'`])/gi,
+    (_match, quote, ref, end) => quote + ref.replace(/([^/]+)$/, name => name.toLowerCase()) + end);
 }
 
 function discover(text, type, from) {
@@ -33,7 +44,7 @@ function discover(text, type, from) {
   }
   if (type === 'text/css') {
     for (const m of text.matchAll(/url\(\s*["']?([^)"']+)["']?\s*\)/gi)) refs.push(m[1]);
-    for (const m of text.matchAll(/@import\s+(?:url\()?\s*["']([^"']+)["']/gi)) refs.push(m[1]);
+    for (const m of text.matchAll(/@import\s+(?:url\()?[\s]*["']([^"']+)["']/gi)) refs.push(m[1]);
   }
   if (type.includes('javascript') || /\.m?js$/i.test(from.pathname)) {
     for (const re of [
@@ -45,27 +56,33 @@ function discover(text, type, from) {
       for (const m of text.matchAll(re)) refs.push(m[1]);
     }
   }
-  if (type.includes('json') && /registry\.json$/i.test(from.pathname)) {
+  if (type.includes('json')) {
     try {
       const json = JSON.parse(text);
-      for (const item of json.items || []) {
-        for (const file of item.files || []) {
-          if (file.path) refs.push('/sakuga-vfx/' + file.path.replace(/^\/+/, ''));
+      const collect = value => {
+        if (typeof value === 'string' && /\.(?:m?js|css|json|svg|png|jpe?g|webp|gif|mp3|wav|woff2?|ttf|otf)(?:[?#].*)?$/i.test(value)) refs.push(value);
+        else if (Array.isArray(value)) value.forEach(collect);
+        else if (value && typeof value === 'object') Object.values(value).forEach(collect);
+      };
+      collect(json);
+      if (Array.isArray(json.items)) {
+        for (const item of json.items) for (const file of item.files || []) {
+          if (file.path && !file.path.startsWith('~')) refs.push('/sakuga-vfx/' + file.path.replace(/^\/+/, ''));
         }
       }
     } catch {}
   }
   for (const ref of refs) {
-    if (!ref || /^(?:data:|blob:|https?:|mailto:|tel:|#)/i.test(ref)) continue;
+    if (!ref || /^(?:data:|blob:|https?:|mailto:|tel:|#|~)/i.test(ref)) continue;
     enqueue(ref, from, /\.(?:m?js|css)$/i.test(ref));
   }
 }
 
 enqueue('/', site, true);
-// Include runtime-loaded folders referenced through computed paths in the production bundle.
 for (const p of [
   '/sakuga-vfx/registry.json',
   '/sakuga-vfx/core.js',
+  '/sakuga-vfx/toggle/frames.webp',
   '/sakuga-adapter/source-manifest.json',
   '/sakuga-adapter/gallery-bridge.js',
   '/sakuga-adapter/motion-prelude.js',
@@ -83,30 +100,33 @@ while (queue.length) {
   try {
     const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(30000) });
     if (!response.ok) {
-      if (required || /\.(?:m?js|css)$/i.test(url.pathname)) requiredFailures.push(`${response.status} ${url.pathname}`);
+      if (required) requiredFailures.push(`${response.status} ${url.pathname}`);
       continue;
     }
-    const bytes = Buffer.from(await response.arrayBuffer());
+    let bytes = Buffer.from(await response.arrayBuffer());
     if (bytes.length > MAX_FILE_BYTES) throw new Error(`Asset too large: ${url.pathname} (${bytes.length} bytes)`);
     const finalUrl = new URL(response.url);
     if (finalUrl.origin !== origin) continue;
     const rel = decodeURIComponent(finalUrl.pathname).replace(/^\/+/, '') || 'index.html';
     const target = path.resolve(output, rel);
     if (!target.startsWith(output + path.sep)) throw new Error(`Unsafe asset path: ${rel}`);
+    const type = (response.headers.get('content-type') || '').split(';')[0].toLowerCase();
+    if (type.includes('javascript') || /\.m?js$/i.test(rel)) {
+      bytes = Buffer.from(normalizeAssetReferences(bytes.toString('utf8')), 'utf8');
+    }
     await fs.mkdir(path.dirname(target), { recursive: true });
     await fs.writeFile(target, bytes);
     downloaded.add(finalUrl.href);
-    const type = (response.headers.get('content-type') || '').split(';')[0].toLowerCase();
     if (type.startsWith('text/') || type.includes('javascript') || type.includes('json') || /\.(?:html|js|mjs|css|json)$/i.test(rel)) {
       discover(bytes.toString('utf8'), type, finalUrl);
     }
   } catch (error) {
-    requiredFailures.push(`${url.pathname}: ${error.message}`);
+    if (required) requiredFailures.push(`${url.pathname}: ${error.message}`);
   }
 }
 
 if (requiredFailures.length) {
-  throw new Error('Some required app files could not be downloaded:\n' + requiredFailures.join('\n'));
+  throw new Error('Required app files could not be downloaded:\n' + requiredFailures.join('\n'));
 }
 const files = [];
 async function walk(dir) {
@@ -117,7 +137,5 @@ async function walk(dir) {
   }
 }
 await walk(output);
-if (!files.some(f => path.basename(f) === 'index.html')) {
-  throw new Error('The Nexus website root did not contain index.html.');
-}
+if (!files.some(f => path.basename(f) === 'index.html')) throw new Error('The Nexus website root did not contain index.html.');
 console.log(`Mirrored ${files.length} Nexus website files from ${origin} into www/.`);
