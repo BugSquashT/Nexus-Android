@@ -181,4 +181,12 @@ window.addEventListener('nexus:incoming-message-notification', event => {
   void showIncomingMessage(event);
 });
 
+LocalNotifications.addListener('localNotificationActionPerformed', action => {
+  const route = action.notification.extra?.route;
+  if (typeof route === 'string' && route.startsWith('/') && !route.startsWith('//')) {
+    window.history.pushState({}, '', route);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }
+});
+
 void ensureChannel();
