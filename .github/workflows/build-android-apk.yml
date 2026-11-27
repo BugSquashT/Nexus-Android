@@ -1,4 +1,4 @@
-name: Build Nexus Android APK
+name: Build and test Nexus Android APK
 
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build debug APK
+    name: Build and smoke-test Nexus
     runs-on: ubuntu-24.04
     steps:
       - name: Check out repository
@@ -23,7 +23,7 @@ jobs:
           node-version: '22'
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -36,16 +36,25 @@ jobs:
       - name: Download Nexus production web app
         run: node scripts/fetch-production-site.mjs
 
-      - name: Install Capacitor
+      - name: Install Capacitor and native plugins
         run: npm install
 
-      - name: Verify downloaded web bundle
+      - name: Normalize and verify web assets
+        run: npm run verify:web-assets
+
+      - name: Build native notification bridge
+        run: npm run build:native-bridge
+
+      - name: Verify final packaged web files
         run: npm run verify:web-assets
 
       - name: Generate Android project
         run: npx cap add android
 
-      - name: Sync app assets
+      - name: Apply Nexus icon and custom sound resources
+        run: npm run prepare:android
+
+      - name: Sync native plugins and web assets
         run: npx cap sync android
 
       - name: Build debug APK
@@ -54,10 +63,48 @@ jobs:
           cd android
           ./gradlew --no-daemon assembleDebug
 
-      - name: Upload APK artifact
+      - name: Verify APK identity and custom sound
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | tee /tmp/nexus-badging.txt
+          grep -q "name='com.nexus.talk'" /tmp/nexus-badging.txt
+          grep -q "application-label:'Nexus'" /tmp/nexus-badging.txt
+          unzip -l "$APK" | grep -q 'res/raw/anime_message.mp3'
+          unzip -p "$APK" assets/public/index.html | grep -q 'index-ctmwdhan.js'
+          if unzip -p "$APK" assets/public/index.html | grep -Eq 'index-CTmwDHan.js|index-CexiJKkq.css'; then
+            echo "Found old mixed-case entrypoint URLs in packaged index.html."
+            exit 1
+          fi
+          echo "APK package, app label, raw notification sound, and Android-safe entrypoint URLs verified."
+
+      - name: Install and launch Nexus in Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            APK="android/app/build/outputs/apk/debug/app-debug.apk"
+            adb install -r "$APK"
+            adb logcat -c
+            adb shell monkey -p com.nexus.talk 1
+            sleep 25
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -q 'com.nexus.talk'
+            adb logcat -d > /tmp/nexus-emulator-logcat.txt
+            grep -q 'NEXUS_WEB_ROOT_READY' /tmp/nexus-emulator-logcat.txt
+            if grep -E 'NEXUS_WEB_ROOT_EMPTY_AFTER_15S|NEXUS_WEB_ERROR|net::ERR_FILE_NOT_FOUND|FATAL EXCEPTION' /tmp/nexus-emulator-logcat.txt; then
+              echo "Nexus emitted a WebView asset or runtime error during startup."
+              exit 1
+            fi
+            echo "Nexus installed, launched, and rendered its React root in the Android emulator."
+
+      - name: Upload Nexus APK
         uses: actions/upload-artifact@v4
         with:
-          name: Nexus-Android-debug-APK
+          name: Nexus-Android-tested-debug-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
