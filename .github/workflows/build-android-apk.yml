@@ -98,6 +98,7 @@ jobs:
           script: |
             APK="android/app/build/outputs/apk/debug/app-debug.apk"
             adb install -r "$APK"
+            adb shell pm grant com.nexus.talk android.permission.POST_NOTIFICATIONS
             adb logcat -c
             adb shell monkey -p com.nexus.talk 1
             sleep 25
