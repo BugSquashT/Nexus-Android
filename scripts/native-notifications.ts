@@ -17,7 +17,18 @@ async function ensureChannel() {
       lightColor: '#6366FF',
       visibility: 1
     });
-    console.info('[Nexus] Custom message notification channel created.');
+    // Android 13 (API 33)+ blocks notifications until POST_NOTIFICATIONS
+    // is granted. Ask on first app launch, after creating the sound channel.
+    let permission = await LocalNotifications.checkPermissions();
+    if (permission.display !== 'granted') {
+      permission = await LocalNotifications.requestPermissions();
+    }
+    if (permission.display !== 'granted') {
+      console.warn('[Nexus] Notification permission was not granted. Enable Nexus messages in Android Settings to receive alerts.');
+    } else {
+      console.info('[Nexus] Notification permission granted.');
+    }
+    console.info('[Nexus] Custom message notification channel created with anime_message sound.');
   } catch (error) {
     console.error('[Nexus] Could not create the custom notification channel.', error);
   }
